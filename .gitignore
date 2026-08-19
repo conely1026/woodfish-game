@@ -1,0 +1,9 @@
+desktop-pet/node_modules/
+desktop-pet/dist/
+desktop-pet/release/
+desktop-pet/*.log
+desktop-pet/.vite/
+
+.DS_Store
+Thumbs.db
+desktop.ini
