@@ -484,6 +484,20 @@ button {
   height: 34px;
 }
 
+.preset-card.is-summon .preset-thumbs img:first-child {
+  left: 17px;
+  width: 42px;
+  height: 42px;
+}
+
+.preset-card.is-summon .preset-thumbs img:last-child {
+  top: 12px;
+  right: auto;
+  left: 0;
+  width: 26px;
+  height: 26px;
+}
+
 .preset-empty-art {
   width: 44px;
   height: 36px;
@@ -852,6 +866,29 @@ button {
   clip-path: ellipse(49% 34% at 50% 66%);
 }
 
+.woodfish-button.action-summon::after {
+  inset: 7px 13px 0;
+  clip-path: ellipse(48% 48% at 50% 54%);
+}
+
+.woodfish-button.action-summon::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  left: 30px;
+  top: 24px;
+  bottom: auto;
+  width: 60px;
+  height: 24px;
+  border: 2px solid rgba(120, 190, 255, .72);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(255, 255, 255, .5) 0 25%, rgba(114, 196, 255, .22) 45%, transparent 72%);
+  box-shadow: 0 0 14px rgba(102, 185, 255, .34), inset 0 0 12px rgba(255, 255, 255, .76);
+  opacity: 0;
+  transform: translateX(-50%) scale(.55);
+  pointer-events: none;
+}
+
 .desktop-pet.is-toolbar-collapsed .woodfish-button {
   top: 32px;
 }
@@ -1062,6 +1099,73 @@ button {
   transform-origin: 84% 82%;
 }
 
+.woodfish-button.action-summon .woodfish-transform {
+  bottom: -18px;
+  width: 232px;
+  height: 208px;
+}
+
+.woodfish-button.action-summon .mallet-transform {
+  z-index: 4;
+  top: 4px;
+  right: auto;
+  bottom: auto;
+  left: -2px;
+  width: 64px;
+  height: 64px;
+  opacity: 0;
+}
+
+.woodfish-button.action-summon .woodfish {
+  filter: drop-shadow(0 10px 8px rgba(49, 60, 73, .2));
+  transform-origin: 50% 72%;
+}
+
+.woodfish-button.action-summon.is-patting.summon-idle .woodfish {
+  animation: creature-pat 330ms cubic-bezier(.2, .78, .24, 1);
+}
+
+.woodfish-button.action-summon .mallet {
+  filter: drop-shadow(0 6px 5px rgba(49, 38, 36, .22));
+  transform: rotate(-5deg);
+  transform-origin: center;
+}
+
+.woodfish-button.action-summon.summon-arming .mallet-transform {
+  opacity: 1;
+  animation: capture-ball-appear 220ms ease-out both;
+}
+
+.woodfish-button.action-summon.summon-recalling .mallet-transform,
+.woodfish-button.action-summon.summon-releasing .mallet-transform {
+  opacity: 1;
+}
+
+.woodfish-button.action-summon.summon-recalling .woodfish {
+  animation: creature-recall 260ms cubic-bezier(.55, .05, .9, .55) both;
+}
+
+.woodfish-button.action-summon.summon-recalling .mallet {
+  animation: capture-ball-recall 260ms ease-out both;
+}
+
+.woodfish-button.action-summon.summon-releasing .woodfish {
+  animation: creature-release 350ms cubic-bezier(.18, .75, .25, 1.08) both;
+}
+
+.woodfish-button.action-summon.summon-releasing .mallet {
+  animation: capture-ball-release 350ms ease-out both;
+}
+
+.woodfish-button.action-summon.summon-recalling::before,
+.woodfish-button.action-summon.summon-releasing::before {
+  animation: summon-ring 610ms ease-out both;
+}
+
+.woodfish-button.action-summon.summon-arming::before {
+  animation: capture-ball-ready 220ms ease-out both;
+}
+
 .woodfish-button.action-strike.is-acting .mallet {
   animation: mallet-knock 220ms cubic-bezier(.22, .72, .25, 1);
 }
@@ -1123,6 +1227,54 @@ button {
   0% { opacity: 0; transform: translate(-50%, 10px) scale(.9); }
   25% { opacity: 1; }
   100% { opacity: 0; transform: translate(-50%, -25px) scale(1.04); }
+}
+
+@keyframes creature-recall {
+  0% { opacity: 1; transform: translateY(0) scale(1); filter: drop-shadow(0 10px 8px rgba(49, 60, 73, .2)); }
+  58% { opacity: .9; transform: translate(-40px, -10px) scale(.66) rotate(-5deg); filter: drop-shadow(0 0 10px rgba(94, 180, 255, .62)); }
+  100% { opacity: 0; transform: translate(-92px, -38px) scale(.04) rotate(-12deg); filter: drop-shadow(0 0 4px rgba(94, 180, 255, .9)); }
+}
+
+@keyframes creature-pat {
+  0%, 100% { transform: translateY(0) scale(1); }
+  38% { transform: translateY(5px) scale(1.035, .955) rotate(-1deg); }
+  68% { transform: translateY(-2px) scale(.985, 1.025) rotate(1deg); }
+}
+
+@keyframes creature-release {
+  0% { opacity: 0; transform: translate(-92px, -38px) scale(.04) rotate(10deg); filter: drop-shadow(0 0 4px rgba(94, 180, 255, .9)); }
+  66% { opacity: 1; transform: translateY(-2px) scale(1.07) rotate(1deg); filter: drop-shadow(0 0 12px rgba(94, 180, 255, .5)); }
+  100% { opacity: 1; transform: translateY(0) scale(1); filter: drop-shadow(0 10px 8px rgba(49, 60, 73, .2)); }
+}
+
+@keyframes capture-ball-recall {
+  0% { transform: rotate(-5deg) scale(1); filter: drop-shadow(0 6px 5px rgba(49, 38, 36, .22)); }
+  48% { transform: rotate(-10deg) scale(1.12); filter: drop-shadow(0 0 12px rgba(101, 190, 255, .82)); }
+  100% { transform: rotate(-5deg) scale(1); filter: drop-shadow(0 0 8px rgba(101, 190, 255, .5)); }
+}
+
+@keyframes capture-ball-appear {
+  0% { opacity: 0; transform: translate(var(--asset-offset-x), calc(var(--asset-offset-y) + 8px)) rotate(var(--asset-rotation)) scale(.55); }
+  100% { opacity: 1; transform: translate(var(--asset-offset-x), var(--asset-offset-y)) rotate(var(--asset-rotation)) scale(var(--asset-scale)); }
+}
+
+@keyframes capture-ball-ready {
+  0% { opacity: 0; transform: translateX(-50%) scale(.35); }
+  100% { opacity: .9; transform: translateX(-50%) scale(.82); }
+}
+
+@keyframes capture-ball-release {
+  0% { transform: rotate(-5deg) scale(1); filter: drop-shadow(0 0 9px rgba(101, 190, 255, .72)); }
+  34% { transform: rotate(7deg) scale(1.18); filter: drop-shadow(0 0 15px rgba(255, 231, 138, .95)); }
+  70% { transform: rotate(-8deg) scale(.96); }
+  100% { transform: rotate(-5deg) scale(1); filter: drop-shadow(0 6px 5px rgba(49, 38, 36, .22)); }
+}
+
+@keyframes summon-ring {
+  0% { opacity: 0; transform: translateX(-50%) scale(.45); }
+  28% { opacity: 1; }
+  72% { opacity: .75; transform: translateX(-50%) scale(1.05); }
+  100% { opacity: 0; transform: translateX(-50%) scale(1.28); }
 }
 
 @media (prefers-reduced-motion: reduce) {

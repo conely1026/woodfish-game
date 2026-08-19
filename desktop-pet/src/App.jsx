@@ -5,6 +5,12 @@ const DEFAULT_ASSETS = {
   mallet: './assets/woodfish-mallet.png',
 }
 
+const CREATURES = [
+  { id: 'pikachu', name: '皮卡丘', src: './assets/preset-pikachu-clean.png' },
+  { id: 'squirtle', name: '杰尼龟', src: './assets/preset-squirtle-clean.png' },
+  { id: 'whale', name: '鲸鱼', src: './assets/preset-whale-clean.png' },
+]
+
 const BUILTIN_PRESETS = [
   {
     id: 'woodfish',
@@ -27,6 +33,13 @@ const BUILTIN_PRESETS = [
     assets: { woodfish: './assets/preset-pond.png', mallet: './assets/preset-fishing-rod.png' },
     copy: { scoreLabel: '空军', blessingText: '空军 +1', tapHint: '轻点甩杆 · 长按拖动' },
   },
+  {
+    id: 'creatures',
+    name: '宝可梦轮换',
+    action: 'summon',
+    assets: { woodfish: CREATURES[0].src, mallet: './assets/preset-capture-ball.png' },
+    copy: { scoreLabel: '好感', blessingText: '好感 +1', tapHint: '左键拍拍 · 右键收回' },
+  },
 ]
 
 const ACTION_OPTIONS = [
@@ -35,7 +48,10 @@ const ACTION_OPTIONS = [
   { value: 'cast', label: '甩杆' },
 ]
 
-const ACTION_LABELS = Object.fromEntries(ACTION_OPTIONS.map(({ value, label }) => [value, label]))
+const ACTION_LABELS = {
+  ...Object.fromEntries(ACTION_OPTIONS.map(({ value, label }) => [value, label])),
+  summon: '收回 / 召唤',
+}
 const ACTION_ARIA_LABELS = {
   strike: '敲一下木鱼；长按可拖动桌宠',
   tease: '挥动逗猫棒；长按可拖动桌宠',
@@ -49,6 +65,8 @@ const TOOLBAR_STORAGE_KEY = 'woodfish-pet-toolbar-collapsed:v1'
 const SCALE_STORAGE_KEY = 'woodfish-pet-scale:v1'
 const ACTIVE_PRESET_KEY = 'woodfish-pet-active-preset:v1'
 const BROWSER_PRESETS_KEY = 'woodfish-pet-browser-presets:v1'
+const CREATURE_STORAGE_KEY = 'woodfish-pet-current-creature:v1'
+const CUSTOM_PRESET_SLOT_COUNT = 2
 const MIN_SCALE = 0.65
 const MAX_SCALE = 1.5
 const PET_HEIGHT = 242
@@ -123,6 +141,24 @@ function imageTransformStyle(transform) {
   }
 }
 
+function readSavedCreatureIndex() {
+  const savedId = localStorage.getItem(CREATURE_STORAGE_KEY)
+  const index = CREATURES.findIndex(({ id }) => id === savedId)
+  return index >= 0 ? index : 0
+}
+
+function createCreatureShuffle(currentIndex) {
+  const queue = CREATURES.map((_, index) => index)
+  for (let index = queue.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1))
+    ;[queue[index], queue[swapIndex]] = [queue[swapIndex], queue[index]]
+  }
+  if (queue.length > 1 && queue[0] === currentIndex) {
+    ;[queue[0], queue[1]] = [queue[1], queue[0]]
+  }
+  return queue
+}
+
 const bridge = window.woodfishDesktop ?? {
   getAssets: async () => ({ woodfish: null, mallet: null }),
   chooseImage: async () => ({ ok: false, error: '请在 Windows 桌宠中更换图片' }),
@@ -138,7 +174,7 @@ const bridge = window.woodfishDesktop ?? {
     try {
       const saved = JSON.parse(localStorage.getItem(BROWSER_PRESETS_KEY) ?? '[]')
       const slot = Number(preset.slot)
-      if (!Number.isInteger(slot) || slot < 1 || slot > 3) return { ok: false, error: '请选择自定义预设槽位' }
+      if (!Number.isInteger(slot) || slot < 1 || slot > CUSTOM_PRESET_SLOT_COUNT) return { ok: false, error: '请选择自定义预设槽位' }
       const next = { ...preset, slot, id: `custom-slot-${slot}` }
       const remaining = Array.isArray(saved) ? saved.filter((item) => item?.slot !== slot) : []
       localStorage.setItem(BROWSER_PRESETS_KEY, JSON.stringify([...remaining, next].sort((a, b) => a.slot - b.slot)))
@@ -290,7 +326,7 @@ function ScaleSetting({ scale, onChange }) {
 
 function PresetCard({ slot, preset, active, locked, saving, onApply, onSave }) {
   return (
-    <div className={`preset-card ${active ? 'active' : ''} ${preset ? '' : 'is-empty'}`}>
+    <div className={`preset-card ${active ? 'active' : ''} ${preset ? '' : 'is-empty'} ${preset?.action === 'summon' ? 'is-summon' : ''}`}>
       <span className="preset-slot" aria-label={`预设槽位 ${slot}`}>{slot}</span>
       {preset ? (
         <span className="preset-thumbs" aria-hidden="true">
@@ -327,7 +363,7 @@ function PresetSettings({ activePresetId, currentAction, savedPresets, onApply, 
 
   const savePreset = async (customSlot, existingPreset) => {
     if (savingSlot !== null) return
-    const visibleSlot = customSlot + 3
+    const visibleSlot = customSlot + BUILTIN_PRESETS.length
     if (existingPreset && !window.confirm(`覆盖槽位 ${visibleSlot} 的「${existingPreset.name}」吗？`)) return
     setSavingSlot(customSlot)
     const saved = await onSave(name.trim() || `我的预设 ${visibleSlot}`, action, customSlot)
@@ -335,7 +371,7 @@ function PresetSettings({ activePresetId, currentAction, savedPresets, onApply, 
     if (saved) setName('')
   }
 
-  const customSlots = [1, 2, 3].map((slot) => ({
+  const customSlots = Array.from({ length: CUSTOM_PRESET_SLOT_COUNT }, (_, index) => index + 1).map((slot) => ({
     slot,
     preset: savedPresets.find((preset) => preset.slot === slot) ?? null,
   }))
@@ -365,7 +401,7 @@ function PresetSettings({ activePresetId, currentAction, savedPresets, onApply, 
         {customSlots.map(({ slot, preset }) => (
           <PresetCard
             key={slot}
-            slot={slot + 3}
+            slot={slot + BUILTIN_PRESETS.length}
             preset={preset}
             active={preset?.id === activePresetId}
             saving={savingSlot === slot}
@@ -515,9 +551,18 @@ function App() {
   const [savedPresets, setSavedPresets] = useState([])
   const [action, setAction] = useState('strike')
   const [striking, setStriking] = useState(false)
+  const [patting, setPatting] = useState(false)
+  const [creatureIndex, setCreatureIndex] = useState(readSavedCreatureIndex)
+  const [summonPhase, setSummonPhase] = useState('idle')
   const [dragging, setDragging] = useState(false)
   const [resizing, setResizing] = useState(false)
   const strikeTimer = useRef(null)
+  const patTimer = useRef(null)
+  const summonRecallTimer = useRef(null)
+  const summonReleaseTimer = useRef(null)
+  const summonLocked = useRef(false)
+  const creatureIndexRef = useRef(creatureIndex)
+  const creatureQueueRef = useRef([])
   const dragGesture = useRef(null)
   const suppressClick = useRef(false)
   const resizeGesture = useRef(null)
@@ -590,6 +635,9 @@ function App() {
   useEffect(() => {
     return () => {
       window.clearTimeout(strikeTimer.current)
+      window.clearTimeout(patTimer.current)
+      window.clearTimeout(summonRecallTimer.current)
+      window.clearTimeout(summonReleaseTimer.current)
       window.clearTimeout(dragGesture.current?.timer)
       if (dragGesture.current?.active) bridge.endDrag()
       if (resizeGesture.current) bridge.endResize()
@@ -616,17 +664,70 @@ function App() {
     })
   }, [action, soundOn])
 
+  const triggerSummon = useCallback(() => {
+    if (summonLocked.current) return
+    summonLocked.current = true
+    setSummonPhase('arming')
+    setStriking(false)
+    window.clearTimeout(strikeTimer.current)
+    window.clearTimeout(summonRecallTimer.current)
+    window.clearTimeout(summonReleaseTimer.current)
+
+    summonRecallTimer.current = window.setTimeout(() => {
+      setSummonPhase('recalling')
+      summonRecallTimer.current = window.setTimeout(() => {
+        if (creatureQueueRef.current.length === 0) {
+          creatureQueueRef.current = createCreatureShuffle(creatureIndexRef.current)
+        }
+        const [nextIndex, ...remainingQueue] = creatureQueueRef.current
+        creatureQueueRef.current = remainingQueue
+        creatureIndexRef.current = nextIndex
+        setCreatureIndex(nextIndex)
+        localStorage.setItem(CREATURE_STORAGE_KEY, CREATURES[nextIndex].id)
+        setSummonPhase('releasing')
+        setScore((current) => {
+          const next = current + 1
+          localStorage.setItem('woodfish-pet-score:v1', String(next))
+          return next
+        })
+        if (soundOn) playKnock()
+        setStriking(true)
+
+        summonReleaseTimer.current = window.setTimeout(() => {
+          setSummonPhase('idle')
+          setStriking(false)
+          summonLocked.current = false
+        }, 360)
+      }, 260)
+    }, 220)
+  }, [soundOn])
+
+  const triggerPat = useCallback(() => {
+    if (summonLocked.current) return
+    setPatting(false)
+    window.clearTimeout(patTimer.current)
+    requestAnimationFrame(() => {
+      setPatting(true)
+      patTimer.current = window.setTimeout(() => setPatting(false), 340)
+    })
+  }, [])
+
+  const triggerCurrentAction = useCallback(() => {
+    if (action === 'summon') triggerPat()
+    else triggerInteraction()
+  }, [action, triggerInteraction, triggerPat])
+
   useEffect(() => {
     const handleKeyDown = (event) => {
       if (!expanded && (event.code === 'Space' || event.code === 'Enter')) {
         event.preventDefault()
-        triggerInteraction()
+        triggerCurrentAction()
       }
       if (event.code === 'Escape' && expanded) toggleSettings(false)
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [expanded, toggleSettings, triggerInteraction])
+  }, [expanded, toggleSettings, triggerCurrentAction])
 
   const chooseImage = async (kind) => {
     const result = await bridge.chooseImage(kind)
@@ -649,6 +750,13 @@ function App() {
   }
 
   const applyPreset = (preset) => {
+    window.clearTimeout(summonRecallTimer.current)
+    window.clearTimeout(summonReleaseTimer.current)
+    window.clearTimeout(patTimer.current)
+    summonLocked.current = false
+    setSummonPhase('idle')
+    setStriking(false)
+    setPatting(false)
     const presetTransforms = normalizeTransforms(preset.transforms)
     setAssets(preset.assets)
     setAction(preset.action)
@@ -798,7 +906,16 @@ function App() {
       suppressClick.current = false
       return
     }
-    triggerInteraction()
+    triggerCurrentAction()
+  }
+
+  const handlePetContextMenu = (event) => {
+    if (action !== 'summon') return
+    event.preventDefault()
+    if (suppressClick.current) return
+    setPatting(false)
+    window.clearTimeout(patTimer.current)
+    triggerSummon()
   }
 
   const startWindowResize = (event) => {
@@ -821,6 +938,12 @@ function App() {
     resizeGesture.current = null
     setResizing(false)
   }
+
+  const currentCreature = CREATURES[creatureIndex]
+  const visibleWoodfish = action === 'summon' ? currentCreature.src : assets.woodfish
+  const petAriaLabel = action === 'summon'
+    ? `左键拍拍${currentCreature.name}；右键收回并随机召唤新的伙伴；长按可拖动桌宠`
+    : ACTION_ARIA_LABELS[action]
 
   return (
     <main className={`desktop-pet ${expanded ? 'is-expanded' : ''} ${toolbarCollapsed ? 'is-toolbar-collapsed' : ''}`}>
@@ -902,20 +1025,23 @@ function App() {
 
           <button
             type="button"
-            className={`woodfish-button action-${action} ${striking ? 'is-acting' : ''} ${dragging ? 'is-dragging' : ''}`}
+            className={`woodfish-button action-${action} ${striking ? 'is-acting' : ''} ${patting ? 'is-patting' : ''} ${dragging ? 'is-dragging' : ''} ${action === 'summon' ? `summon-${summonPhase}` : ''}`}
             onClick={handlePetClick}
+            onContextMenu={handlePetContextMenu}
             onPointerDown={startPetDrag}
             onPointerMove={movePetDrag}
             onPointerUp={endPetDrag}
             onPointerCancel={endPetDrag}
-            aria-label={ACTION_ARIA_LABELS[action]}
+            aria-label={petAriaLabel}
+            data-creature={action === 'summon' ? currentCreature.id : undefined}
+            data-summon-phase={action === 'summon' ? summonPhase : undefined}
           >
             <span className="blessing">{copy.blessingText}</span>
             <span className="asset-transform mallet-transform" style={imageTransformStyle(transforms.mallet)}>
               <img className="mallet" src={assets.mallet} alt="" draggable="false" />
             </span>
             <span className="asset-transform woodfish-transform" style={imageTransformStyle(transforms.woodfish)}>
-              <img className="woodfish" src={assets.woodfish} alt="桌宠主体" draggable="false" />
+              <img className="woodfish" src={visibleWoodfish} alt={action === 'summon' ? currentCreature.name : '桌宠主体'} draggable="false" />
             </span>
           </button>
         </div>
